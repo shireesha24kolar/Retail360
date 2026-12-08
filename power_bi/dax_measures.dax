@@ -1,0 +1,107 @@
+// ============================================================================
+// Retail360 - DAX Measures Library
+// Model: Star Schema (fact_sales -> dim_customers, dim_products, dim_date)
+// ============================================================================
+
+// ----------------------------------------------------------------------------
+// 1. Core Sales & Profitability KPIs
+// ----------------------------------------------------------------------------
+Total Revenue =
+SUM(fact_sales[sales_amount])
+
+Total Cost =
+SUM(fact_sales[total_cost])
+
+Total Profit =
+SUM(fact_sales[profit])
+
+Profit Margin % =
+DIVIDE([Total Profit], [Total Revenue], 0)
+
+Total Orders =
+DISTINCTCOUNT(fact_sales[order_id])
+
+Total Units Sold =
+SUM(fact_sales[quantity])
+
+Active Customers =
+DISTINCTCOUNT(fact_sales[customer_id])
+
+Average Order Value (AOV) =
+DIVIDE([Total Revenue], [Total Orders], 0)
+
+Revenue per Customer =
+DIVIDE([Total Revenue], [Active Customers], 0)
+
+Average Discount % =
+AVERAGE(fact_sales[discount_rate])
+
+Avg Shipping Days =
+AVERAGEX(
+    fact_sales,
+    DATEDIFF(fact_sales[order_date], fact_sales[ship_date], DAY)
+)
+
+// ----------------------------------------------------------------------------
+// 2. Time Intelligence Measures
+// ----------------------------------------------------------------------------
+Revenue PY =
+CALCULATE(
+    [Total Revenue],
+    SAMEPERIODLASTYEAR(dim_date[date_key])
+)
+
+Profit PY =
+CALCULATE(
+    [Total Profit],
+    SAMEPERIODLASTYEAR(dim_date[date_key])
+)
+
+Revenue YoY % =
+DIVIDE([Total Revenue] - [Revenue PY], [Revenue PY], BLANK())
+
+Profit YoY % =
+DIVIDE([Total Profit] - [Profit PY], [Profit PY], BLANK())
+
+Revenue YTD =
+TOTALYTD([Total Revenue], dim_date[date_key])
+
+Rolling 3M Revenue =
+CALCULATE(
+    [Total Revenue],
+    DATESINPERIOD(dim_date[date_key], MAX(dim_date[date_key]), -3, MONTH)
+)
+
+// ----------------------------------------------------------------------------
+// 3. Share, Ranking & Dynamic Formatting Measures
+// ----------------------------------------------------------------------------
+Revenue Share % =
+DIVIDE(
+    [Total Revenue],
+    CALCULATE([Total Revenue], ALL(fact_sales)),
+    0
+)
+
+Regional Revenue Share % =
+DIVIDE(
+    [Total Revenue],
+    CALCULATE([Total Revenue], ALL(dim_customers[region])),
+    0
+)
+
+Product Revenue Rank =
+RANKX(
+    ALL(dim_products[product_name]),
+    [Total Revenue],
+    ,
+    DESC,
+    DENSE
+)
+
+Margin Health Status =
+SWITCH(
+    TRUE(),
+    [Profit Margin %] >= 0.37, "Healthy (>=37%)",
+    [Profit Margin %] >= 0.33, "Moderate (33-37%)",
+    "At Risk (<33%)"
+)
