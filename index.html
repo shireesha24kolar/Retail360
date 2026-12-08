@@ -124,6 +124,66 @@
       border-top: 1px solid var(--border);
     }
     footer a { color: var(--accent); text-decoration: none; }
+
+    .btn {
+      background: var(--accent);
+      color: #0b1120;
+      border: none;
+      border-radius: 8px;
+      padding: 9px 14px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .btn:hover { opacity: 0.9; }
+    .btn-secondary {
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    .dataset-pill {
+      display: inline-block;
+      margin-top: 6px;
+      padding: 3px 10px;
+      font-size: 0.75rem;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.12);
+      color: var(--accent);
+      border: 1px solid rgba(56, 189, 248, 0.3);
+    }
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.78);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 50;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      max-width: 560px;
+      width: 100%;
+      padding: 24px;
+    }
+    .modal h3 { font-size: 1.1rem; margin-bottom: 4px; }
+    .modal p { font-size: 0.85rem; color: var(--muted); margin-bottom: 16px; }
+    .map-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+    .map-grid label { display: block; font-size: 0.75rem; color: var(--muted); margin-bottom: 4px; }
+    .map-grid select { width: 100%; }
+    .modal-actions { display: flex; justify-content: flex-end; gap: 10px; }
   </style>
 </head>
 <body>
@@ -132,34 +192,28 @@
       <div class="brand">
         <h1><span>Retail360</span> – Sales &amp; Business Performance Analytics</h1>
         <p>Interactive Star-Schema Dashboard powered by Excel, Power Query, MySQL &amp; Power BI / DAX</p>
+        <span class="dataset-pill" id="datasetBadge">Dataset: Built-in Retail360</span>
       </div>
       <div class="filters">
         <div class="filter-group">
           <label for="yearFilter">Year</label>
-          <select id="yearFilter">
-            <option value="All">All Years (2024–2025)</option>
-            <option value="2024">2024</option>
-            <option value="2025">2025</option>
-          </select>
+          <select id="yearFilter"><option value="All">All Years</option></select>
         </div>
         <div class="filter-group">
           <label for="regionFilter">Region</label>
-          <select id="regionFilter">
-            <option value="All">All Regions</option>
-            <option value="West">West</option>
-            <option value="East">East</option>
-            <option value="Central">Central</option>
-            <option value="South">South</option>
-          </select>
+          <select id="regionFilter"><option value="All">All Regions</option></select>
         </div>
         <div class="filter-group">
           <label for="segmentFilter">Segment</label>
-          <select id="segmentFilter">
-            <option value="All">All Segments</option>
-            <option value="Consumer">Consumer</option>
-            <option value="Corporate">Corporate</option>
-            <option value="Home Office">Home Office</option>
-          </select>
+          <select id="segmentFilter"><option value="All">All Segments</option></select>
+        </div>
+        <div class="filter-group">
+          <label>&nbsp;</label>
+          <div style="display:flex;gap:8px;">
+            <input type="file" id="csvUploadInput" accept=".csv,text/csv" hidden />
+            <button type="button" class="btn" id="uploadBtn">Upload CSV</button>
+            <button type="button" class="btn btn-secondary" id="resetBtn" style="display:none;">Reset</button>
+          </div>
         </div>
       </div>
     </header>
@@ -249,6 +303,30 @@
     </footer>
   </div>
 
+  <!-- Column Mapping Modal for Custom Company CSVs -->
+  <div class="modal-backdrop" id="mapModal">
+    <div class="modal">
+      <h3>Map Your Retail CSV Columns</h3>
+      <p id="mapFileSummary">Match your CSV columns to the Retail360 schema (auto-detected where possible).</p>
+      <div class="map-grid">
+        <div><label for="mapDate">Order Date *</label><select id="mapDate"></select></div>
+        <div><label for="mapSales">Sales / Revenue *</label><select id="mapSales"></select></div>
+        <div><label for="mapProfit">Profit (optional)</label><select id="mapProfit"></select></div>
+        <div><label for="mapQty">Quantity (optional)</label><select id="mapQty"></select></div>
+        <div><label for="mapDiscount">Discount (optional)</label><select id="mapDiscount"></select></div>
+        <div><label for="mapRegion">Region (optional)</label><select id="mapRegion"></select></div>
+        <div><label for="mapSegment">Segment (optional)</label><select id="mapSegment"></select></div>
+        <div><label for="mapCategory">Category (optional)</label><select id="mapCategory"></select></div>
+        <div><label for="mapProduct">Product Name (optional)</label><select id="mapProduct"></select></div>
+        <div><label for="mapCustomer">Customer ID/Name (optional)</label><select id="mapCustomer"></select></div>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-secondary" id="cancelMapBtn">Cancel</button>
+        <button type="button" class="btn" id="applyMapBtn">Load Dashboard</button>
+      </div>
+    </div>
+  </div>
+
   <script>
     function parseCSV(text) {
       const lines = text.trim().split(/\r?\n/);
@@ -306,8 +384,136 @@
         };
       });
 
+      document.getElementById('datasetBadge').textContent = `Dataset: Built-in Retail360 (${rawData.length.toLocaleString()} orders)`;
+      document.getElementById('resetBtn').style.display = 'none';
+      populateFilters();
       render();
     }
+
+    function populateFilters() {
+      const years = [...new Set(rawData.map(d => d.year).filter(Boolean))].sort();
+      const regions = [...new Set(rawData.map(d => d.region).filter(Boolean))].sort();
+      const segments = [...new Set(rawData.map(d => d.segment).filter(Boolean))].sort();
+
+      const fillSelect = (id, allLabel, items) => {
+        const el = document.getElementById(id);
+        el.innerHTML = `<option value="All">${allLabel}</option>` +
+          items.map(v => `<option value="${v}">${v}</option>`).join('');
+      };
+      fillSelect('yearFilter', 'All Years', years);
+      fillSelect('regionFilter', 'All Regions', regions);
+      fillSelect('segmentFilter', 'All Segments', segments);
+    }
+
+    function parseNum(val, fallback = 0) {
+      if (val === undefined || val === null || val === '') return fallback;
+      const cleaned = String(val).replace(/[$,%\s,]/g, '');
+      const n = Number(cleaned);
+      return Number.isFinite(n) ? n : fallback;
+    }
+
+    function normalizeDate(val) {
+      if (!val) return { year: 'Unknown', ym: 'Unknown' };
+      const s = String(val).trim();
+      const iso = s.match(/^(\d{4})[-/](\d{1,2})/);
+      if (iso) return { year: iso[1], ym: `${iso[1]}-${iso[2].padStart(2, '0')}` };
+      const d = new Date(s);
+      if (!Number.isNaN(d.getTime())) {
+        const y = String(d.getFullYear());
+        const m = String(d.getMonth() + 1).padStart(2, '0');
+        return { year: y, ym: `${y}-${m}` };
+      }
+      return { year: 'Unknown', ym: 'Unknown' };
+    }
+
+    let pendingCSV = null;
+    const mappingFields = [
+      { id: 'mapDate', hints: ['order_date', 'order date', 'date', 'invoice_date', 'created_at'], required: true },
+      { id: 'mapSales', hints: ['sales_amount', 'sales', 'revenue', 'total', 'amount', 'price'], required: true },
+      { id: 'mapProfit', hints: ['profit', 'net profit', 'net_profit', 'margin', 'gain'] },
+      { id: 'mapQty', hints: ['quantity', 'qty', 'units', 'count'] },
+      { id: 'mapDiscount', hints: ['discount_rate', 'discount', 'disc'] },
+      { id: 'mapRegion', hints: ['region', 'market', 'country', 'state', 'area'] },
+      { id: 'mapSegment', hints: ['segment', 'customer segment', 'channel', 'type'] },
+      { id: 'mapCategory', hints: ['category', 'department', 'product_type'] },
+      { id: 'mapProduct', hints: ['product_name', 'product name', 'product', 'item', 'title', 'sku'] },
+      { id: 'mapCustomer', hints: ['customer_id', 'customer id', 'customer name', 'customer', 'client'] }
+    ];
+
+    document.getElementById('uploadBtn').addEventListener('click', () => {
+      document.getElementById('csvUploadInput').click();
+    });
+
+    document.getElementById('resetBtn').addEventListener('click', loadData);
+
+    document.getElementById('csvUploadInput').addEventListener('change', async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const text = await file.text();
+      const rows = parseCSV(text);
+      if (!rows.length) { alert('The selected CSV appears to be empty.'); return; }
+      const headers = Object.keys(rows[0]);
+      pendingCSV = { fileName: file.name, rows, headers };
+
+      document.getElementById('mapFileSummary').textContent =
+        `File: ${file.name} (${rows.length.toLocaleString()} rows). Verify column mapping below:`;
+
+      mappingFields.forEach(f => {
+        const sel = document.getElementById(f.id);
+        sel.innerHTML = (f.required ? '' : '<option value="">— None —</option>') +
+          headers.map(h => `<option value="${h}">${h}</option>`).join('');
+        const match = headers.find(h => f.hints.some(hint => h.toLowerCase().includes(hint)));
+        if (match) sel.value = match;
+      });
+
+      document.getElementById('mapModal').classList.add('open');
+      e.target.value = '';
+    });
+
+    document.getElementById('cancelMapBtn').addEventListener('click', () => {
+      document.getElementById('mapModal').classList.remove('open');
+      pendingCSV = null;
+    });
+
+    document.getElementById('applyMapBtn').addEventListener('click', () => {
+      if (!pendingCSV) return;
+      const col = id => document.getElementById(id).value;
+      const cDate = col('mapDate'), cSales = col('mapSales'), cProfit = col('mapProfit');
+      const cQty = col('mapQty'), cDisc = col('mapDiscount'), cReg = col('mapRegion');
+      const cSeg = col('mapSegment'), cCat = col('mapCategory'), cProd = col('mapProduct'), cCust = col('mapCustomer');
+
+      rawData = pendingCSV.rows.map((r, idx) => {
+        const dt = normalizeDate(r[cDate]);
+        const sales = parseNum(r[cSales], 0);
+        const profit = cProfit ? parseNum(r[cProfit], 0) : 0;
+        let disc = cDisc ? parseNum(r[cDisc], 0) : 0;
+        if (disc > 1) disc = disc / 100;
+        const prodName = cProd ? (r[cProd] || `Item ${idx + 1}`) : 'General Product';
+        return {
+          order_id: `ROW-${idx + 1}`,
+          order_date: r[cDate] || '',
+          year: dt.year,
+          year_month: dt.ym,
+          customer_id: cCust ? (r[cCust] || `CUST-${idx + 1}`) : `CUST-${idx + 1}`,
+          region: cReg ? (r[cReg] || 'General') : 'General',
+          segment: cSeg ? (r[cSeg] || 'General') : 'General',
+          product_id: prodName,
+          product_name: prodName,
+          category: cCat ? (r[cCat] || 'General') : 'General',
+          quantity: cQty ? parseNum(r[cQty], 1) : 1,
+          discount_rate: disc,
+          sales_amount: sales,
+          profit: profit
+        };
+      });
+
+      document.getElementById('datasetBadge').textContent = `Custom CSV: ${pendingCSV.fileName} (${rawData.length.toLocaleString()} rows)`;
+      document.getElementById('resetBtn').style.display = 'inline-flex';
+      document.getElementById('mapModal').classList.remove('open');
+      pendingCSV = null;
+      populateFilters();
+      render();
+    });
 
     function render() {
       const y = document.getElementById('yearFilter').value;
@@ -341,11 +547,20 @@
       else if (margin >= 33) { statusEl.innerHTML = '<span class="badge-warn">Moderate (33–37%)</span>'; }
       else { statusEl.innerHTML = '<span style="color:var(--rose);font-weight:600">At Risk (&lt;33%)</span>'; }
 
-      // YoY subtext
-      const rev24 = rawData.filter(d => d.year === '2024' && (r === 'All' || d.region === r) && (seg === 'All' || d.segment === seg)).reduce((a, b) => a + b.sales_amount, 0);
-      const rev25 = rawData.filter(d => d.year === '2025' && (r === 'All' || d.region === r) && (seg === 'All' || d.segment === seg)).reduce((a, b) => a + b.sales_amount, 0);
-      const yoy = rev24 ? ((rev25 - rev24) / rev24) * 100 : 0;
-      document.getElementById('kpiYoY').innerHTML = `<span class="badge-pos">+${yoy.toFixed(2)}%</span> YoY (2024 → 2025)`;
+      // YoY subtext across latest two years present in filtered/unfiltered dataset
+      const years = [...new Set(rawData.map(d => d.year).filter(yr => /^\d{4}$/.test(yr)))].sort();
+      if (years.length >= 2) {
+        const prevY = years[years.length - 2];
+        const currY = years[years.length - 1];
+        const revPrev = rawData.filter(d => d.year === prevY && (r === 'All' || d.region === r) && (seg === 'All' || d.segment === seg)).reduce((a, b) => a + b.sales_amount, 0);
+        const revCurr = rawData.filter(d => d.year === currY && (r === 'All' || d.region === r) && (seg === 'All' || d.segment === seg)).reduce((a, b) => a + b.sales_amount, 0);
+        const yoy = revPrev ? ((revCurr - revPrev) / revPrev) * 100 : 0;
+        const sign = yoy >= 0 ? '+' : '';
+        const cls = yoy >= 0 ? 'badge-pos' : 'badge-warn';
+        document.getElementById('kpiYoY').innerHTML = `<span class="${cls}">${sign}${yoy.toFixed(2)}%</span> YoY (${prevY} → ${currY})`;
+      } else {
+        document.getElementById('kpiYoY').textContent = `${orders.toLocaleString()} orders in view`;
+      }
 
       updateTrendChart(rows);
       updateSegmentChart(rows);
