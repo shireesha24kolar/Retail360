@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Retail360 – Retail Sales &amp; Business Performance Analytics</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --surface: #111827;
+      --surface-2: #1e293b;
+      --border: #273549;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --green: #10b981;
+      --amber: #f59e0b;
+      --rose: #f43f5e;
+      --indigo: #818cf8;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      padding: 24px;
+    }
+    .container { max-width: 1360px; margin: 0 auto; }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      padding-bottom: 20px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 24px;
+    }
+    .brand h1 { font-size: 1.5rem; font-weight: 700; letter-spacing: -0.02em; }
+    .brand h1 span { color: var(--accent); }
+    .brand p { color: var(--muted); font-size: 0.875rem; margin-top: 2px; }
+    .filters {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+    }
+    .filter-group { display: flex; flex-direction: column; gap: 4px; }
+    .filter-group label { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+    select {
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-size: 0.875rem;
+      cursor: pointer;
+    }
+    select:focus { outline: 2px solid var(--accent); border-color: transparent; }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+    .kpi-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px 20px;
+    }
+    .kpi-label { font-size: 0.78rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+    .kpi-value { font-size: 1.75rem; font-weight: 700; margin-top: 6px; }
+    .kpi-sub { font-size: 0.8rem; margin-top: 6px; color: var(--muted); }
+    .badge-pos { color: var(--green); font-weight: 600; }
+    .badge-warn { color: var(--amber); font-weight: 600; }
+
+    .charts-grid {
+      display: grid;
+      grid-template-columns: repeat(12, 1fr);
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px;
+    }
+    .card h2 { font-size: 1rem; font-weight: 600; margin-bottom: 4px; }
+    .card .subtitle { font-size: 0.8rem; color: var(--muted); margin-bottom: 16px; }
+    .col-8 { grid-column: span 8; }
+    .col-4 { grid-column: span 4; }
+    .col-6 { grid-column: span 6; }
+    .col-12 { grid-column: span 12; }
+    @media (max-width: 960px) {
+      .col-8, .col-4, .col-6 { grid-column: span 12; }
+    }
+    .chart-box { position: relative; height: 280px; }
+
+    table { width: 100%; border-collapse: collapse; font-size: 0.875rem; }
+    th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); font-weight: 600; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.04em; }
+    td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+    tr:hover td { background: rgba(56, 189, 248, 0.05); }
+
+    .insights-list { list-style: none; display: grid; gap: 12px; }
+    .insights-list li {
+      background: var(--surface-2);
+      border-left: 3px solid var(--accent);
+      padding: 12px 14px;
+      border-radius: 0 8px 8px 0;
+      font-size: 0.875rem;
+    }
+    .insights-list li strong { color: var(--accent); }
+    footer {
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.8rem;
+      padding-top: 16px;
+      border-top: 1px solid var(--border);
+    }
+    footer a { color: var(--accent); text-decoration: none; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="brand">
+        <h1><span>Retail360</span> – Sales &amp; Business Performance Analytics</h1>
+        <p>Interactive Star-Schema Dashboard powered by Excel, Power Query, MySQL &amp; Power BI / DAX</p>
+      </div>
+      <div class="filters">
+        <div class="filter-group">
+          <label for="yearFilter">Year</label>
+          <select id="yearFilter">
+            <option value="All">All Years (2024–2025)</option>
+            <option value="2024">2024</option>
+            <option value="2025">2025</option>
+          </select>
+        </div>
+        <div class="filter-group">
+          <label for="regionFilter">Region</label>
+          <select id="regionFilter">
+            <option value="All">All Regions</option>
+            <option value="West">West</option>
+            <option value="East">East</option>
+            <option value="Central">Central</option>
+            <option value="South">South</option>
+          </select>
+        </div>
+        <div class="filter-group">
+          <label for="segmentFilter">Segment</label>
+          <select id="segmentFilter">
+            <option value="All">All Segments</option>
+            <option value="Consumer">Consumer</option>
+            <option value="Corporate">Corporate</option>
+            <option value="Home Office">Home Office</option>
+          </select>
+        </div>
+      </div>
+    </header>
+
+    <section class="kpi-grid">
+      <div class="kpi-card">
+        <div class="kpi-label">Total Revenue</div>
+        <div class="kpi-value" id="kpiRevenue">—</div>
+        <div class="kpi-sub" id="kpiYoY">Loading dataset...</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Total Profit</div>
+        <div class="kpi-value" id="kpiProfit">—</div>
+        <div class="kpi-sub">Net profit after product cost</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Profit Margin %</div>
+        <div class="kpi-value" id="kpiMargin">—</div>
+        <div class="kpi-sub" id="kpiMarginStatus">—</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Total Orders</div>
+        <div class="kpi-value" id="kpiOrders">—</div>
+        <div class="kpi-sub" id="kpiCustomers">—</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Avg Order Value (AOV)</div>
+        <div class="kpi-value" id="kpiAOV">—</div>
+        <div class="kpi-sub" id="kpiDiscount">—</div>
+      </div>
+    </section>
+
+    <section class="charts-grid">
+      <div class="card col-8">
+        <h2>Monthly Revenue &amp; Profit Trend</h2>
+        <div class="subtitle">Seasonality peaks in Q4 (Oct–Dec) across 2024–2025</div>
+        <div class="chart-box"><canvas id="trendChart"></canvas></div>
+      </div>
+      <div class="card col-4">
+        <h2>Revenue by Customer Segment</h2>
+        <div class="subtitle">Share of total sales &amp; segment margin</div>
+        <div class="chart-box"><canvas id="segmentChart"></canvas></div>
+      </div>
+      <div class="card col-6">
+        <h2>Regional Revenue &amp; Profit Margin</h2>
+        <div class="subtitle">West leads revenue &amp; margin; South impacted by discounting</div>
+        <div class="chart-box"><canvas id="regionChart"></canvas></div>
+      </div>
+      <div class="card col-6">
+        <h2>Category Performance</h2>
+        <div class="subtitle">Revenue vs. Profit across Technology, Furniture &amp; Office Supplies</div>
+        <div class="chart-box"><canvas id="categoryChart"></canvas></div>
+      </div>
+      <div class="card col-6">
+        <h2>Top 8 Products by Revenue</h2>
+        <div class="subtitle">Core drivers from Pareto 80/20 analysis</div>
+        <div style="overflow-x:auto;">
+          <table>
+            <thead>
+              <tr>
+                <th>Product</th>
+                <th>Category</th>
+                <th class="num">Units</th>
+                <th class="num">Revenue</th>
+                <th class="num">Margin</th>
+              </tr>
+            </thead>
+            <tbody id="topProductsBody"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="card col-6">
+        <h2>Key Insights &amp; Recommendations</h2>
+        <div class="subtitle">Actionable findings from SQL &amp; DAX analysis</div>
+        <ul class="insights-list">
+          <li><strong>Discount Governance (South &amp; Central):</strong> Heavy 20–30% discounts on Furniture compress margins to ~32.6%. Capping standard discounts at 15% can recover 2–3% regional margin.</li>
+          <li><strong>Expand High-Margin Segments:</strong> Home Office delivers the highest margin (38.6%) vs. Consumer (35.0%). Targeted B2B retention campaigns can lift overall margin above 37%.</li>
+          <li><strong>Q4 Inventory Readiness:</strong> Order volume surges in Oct–Dec; pre-positioning top Technology &amp; Furniture SKUs in West &amp; East hubs protects fulfillment speed.</li>
+          <li><strong>Cross-Sell Office Supplies:</strong> Office Supplies achieves a 52.7% margin—bundling accessories with laptops and desks boosts Average Order Value.</li>
+        </ul>
+      </div>
+    </section>
+
+    <footer>
+      Retail360 Portfolio Project · Built with Excel, Power Query, MySQL, Power BI &amp; DAX ·
+      <a href="https://github.com/siri-collab-arc/Retail360" target="_blank" rel="noopener">View Source on GitHub</a>
+    </footer>
+  </div>
+
+  <script>
+    function parseCSV(text) {
+      const lines = text.trim().split(/\r?\n/);
+      const headers = lines[0].split(',').map(h => h.replace(/^"|"$/g, '').trim());
+      return lines.slice(1).map(line => {
+        const values = [];
+        let cur = '', inQuotes = false;
+        for (let i = 0; i < line.length; i++) {
+          const ch = line[i];
+          if (ch === '"') inQuotes = !inQuotes;
+          else if (ch === ',' && !inQuotes) { values.push(cur); cur = ''; }
+          else cur += ch;
+        }
+        values.push(cur);
+        const obj = {};
+        headers.forEach((h, idx) => obj[h] = (values[idx] || '').replace(/^"|"$/g, '').trim());
+        return obj;
+      });
+    }
+
+    const fmtCurrency = v => '$' + v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const fmtCompact = v => '$' + (v >= 1e6 ? (v / 1e6).toFixed(2) + 'M' : v >= 1e3 ? (v / 1e3).toFixed(1) + 'K' : v.toFixed(0));
+
+    let rawData = [];
+    const charts = {};
+
+    async function loadData() {
+      const [salesTxt, custTxt, prodTxt] = await Promise.all([
+        fetch('./data/cleaned/fact_sales.csv').then(r => r.text()),
+        fetch('./data/cleaned/dim_customers.csv').then(r => r.text()),
+        fetch('./data/cleaned/dim_products.csv').then(r => r.text())
+      ]);
+
+      const custMap = Object.fromEntries(parseCSV(custTxt).map(c => [c.customer_id, c]));
+      const prodMap = Object.fromEntries(parseCSV(prodTxt).map(p => [p.product_id, p]));
+
+      rawData = parseCSV(salesTxt).map(s => {
+        const c = custMap[s.customer_id] || {};
+        const p = prodMap[s.product_id] || {};
+        return {
+          order_id: s.order_id,
+          order_date: s.order_date,
+          year: s.order_date.slice(0, 4),
+          year_month: s.order_date.slice(0, 7),
+          customer_id: s.customer_id,
+          region: c.region || 'Unknown',
+          segment: c.segment || 'Unknown',
+          product_id: s.product_id,
+          product_name: p.product_name || s.product_id,
+          category: p.category || 'Unknown',
+          quantity: Number(s.quantity),
+          discount_rate: Number(s.discount_rate),
+          sales_amount: Number(s.sales_amount),
+          profit: Number(s.profit)
+        };
+      });
+
+      render();
+    }
+
+    function render() {
+      const y = document.getElementById('yearFilter').value;
+      const r = document.getElementById('regionFilter').value;
+      const seg = document.getElementById('segmentFilter').value;
+
+      const rows = rawData.filter(d =>
+        (y === 'All' || d.year === y) &&
+        (r === 'All' || d.region === r) &&
+        (seg === 'All' || d.segment === seg)
+      );
+
+      const totRev = rows.reduce((a, b) => a + b.sales_amount, 0);
+      const totProf = rows.reduce((a, b) => a + b.profit, 0);
+      const margin = totRev ? (totProf / totRev) * 100 : 0;
+      const orders = rows.length;
+      const uniqCust = new Set(rows.map(d => d.customer_id)).size;
+      const aov = orders ? totRev / orders : 0;
+      const avgDisc = orders ? (rows.reduce((a, b) => a + b.discount_rate, 0) / orders) * 100 : 0;
+
+      document.getElementById('kpiRevenue').textContent = fmtCurrency(totRev);
+      document.getElementById('kpiProfit').textContent = fmtCurrency(totProf);
+      document.getElementById('kpiMargin').textContent = margin.toFixed(2) + '%';
+      document.getElementById('kpiOrders').textContent = orders.toLocaleString();
+      document.getElementById('kpiCustomers').textContent = `${uniqCust} active customers`;
+      document.getElementById('kpiAOV').textContent = fmtCurrency(aov);
+      document.getElementById('kpiDiscount').textContent = `Avg discount: ${avgDisc.toFixed(1)}%`;
+
+      const statusEl = document.getElementById('kpiMarginStatus');
+      if (margin >= 37) { statusEl.innerHTML = '<span class="badge-pos">Healthy (&ge;37%)</span>'; }
+      else if (margin >= 33) { statusEl.innerHTML = '<span class="badge-warn">Moderate (33–37%)</span>'; }
+      else { statusEl.innerHTML = '<span style="color:var(--rose);font-weight:600">At Risk (&lt;33%)</span>'; }
+
+      // YoY subtext
+      const rev24 = rawData.filter(d => d.year === '2024' && (r === 'All' || d.region === r) && (seg === 'All' || d.segment === seg)).reduce((a, b) => a + b.sales_amount, 0);
+      const rev25 = rawData.filter(d => d.year === '2025' && (r === 'All' || d.region === r) && (seg === 'All' || d.segment === seg)).reduce((a, b) => a + b.sales_amount, 0);
+      const yoy = rev24 ? ((rev25 - rev24) / rev24) * 100 : 0;
+      document.getElementById('kpiYoY').innerHTML = `<span class="badge-pos">+${yoy.toFixed(2)}%</span> YoY (2024 → 2025)`;
+
+      updateTrendChart(rows);
+      updateSegmentChart(rows);
+      updateRegionChart(rows);
+      updateCategoryChart(rows);
+      updateTopProducts(rows);
+    }
+
+    function upsertChart(id, config) {
+      if (charts[id]) charts[id].destroy();
+      Chart.defaults.color = '#94a3b8';
+      Chart.defaults.borderColor = '#273549';
+      charts[id] = new Chart(document.getElementById(id), config);
+    }
+
+    function updateTrendChart(rows) {
+      const byMonth = {};
+      rows.forEach(d => {
+        if (!byMonth[d.year_month]) byMonth[d.year_month] = { rev: 0, prof: 0 };
+        byMonth[d.year_month].rev += d.sales_amount;
+        byMonth[d.year_month].prof += d.profit;
+      });
+      const labels = Object.keys(byMonth).sort();
+      upsertChart('trendChart', {
+        type: 'line',
+        data: {
+          labels,
+          datasets: [
+            { label: 'Revenue', data: labels.map(l => byMonth[l].rev), borderColor: '#38bdf8', backgroundColor: 'rgba(56,189,248,0.12)', fill: true, tension: 0.3 },
+            { label: 'Profit', data: labels.map(l => byMonth[l].prof), borderColor: '#10b981', backgroundColor: 'rgba(16,185,129,0.08)', fill: true, tension: 0.3 }
+          ]
+        },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { tooltip: { callbacks: { label: ctx => `${ctx.dataset.label}: ${fmtCurrency(ctx.parsed.y)}` } } } }
+      });
+    }
+
+    function updateSegmentChart(rows) {
+      const bySeg = {};
+      rows.forEach(d => bySeg[d.segment] = (bySeg[d.segment] || 0) + d.sales_amount);
+      const labels = Object.keys(bySeg);
+      upsertChart('segmentChart', {
+        type: 'doughnut',
+        data: {
+          labels,
+          datasets: [{ data: labels.map(l => bySeg[l]), backgroundColor: ['#38bdf8', '#818cf8', '#10b981'], borderWidth: 0 }]
+        },
+        options: { responsive: true, maintainAspectRatio: false, cutout: '62%' }
+      });
+    }
+
+    function updateRegionChart(rows) {
+      const byReg = {};
+      rows.forEach(d => {
+        if (!byReg[d.region]) byReg[d.region] = { rev: 0, prof: 0 };
+        byReg[d.region].rev += d.sales_amount;
+        byReg[d.region].prof += d.profit;
+      });
+      const labels = Object.keys(byReg).sort((a, b) => byReg[b].rev - byReg[a].rev);
+      upsertChart('regionChart', {
+        type: 'bar',
+        data: {
+          labels,
+          datasets: [
+            { label: 'Revenue', data: labels.map(l => byReg[l].rev), backgroundColor: '#38bdf8', borderRadius: 6 },
+            { label: 'Profit', data: labels.map(l => byReg[l].prof), backgroundColor: '#10b981', borderRadius: 6 }
+          ]
+        },
+        options: { responsive: true, maintainAspectRatio: false }
+      });
+    }
+
+    function updateCategoryChart(rows) {
+      const byCat = {};
+      rows.forEach(d => {
+        if (!byCat[d.category]) byCat[d.category] = { rev: 0, prof: 0 };
+        byCat[d.category].rev += d.sales_amount;
+        byCat[d.category].prof += d.profit;
+      });
+      const labels = Object.keys(byCat).sort((a, b) => byCat[b].rev - byCat[a].rev);
+      upsertChart('categoryChart', {
+        type: 'bar',
+        data: {
+          labels,
+          datasets: [
+            { label: 'Revenue', data: labels.map(l => byCat[l].rev), backgroundColor: '#818cf8', borderRadius: 6 },
+            { label: 'Profit', data: labels.map(l => byCat[l].prof), backgroundColor: '#10b981', borderRadius: 6 }
+          ]
+        },
+        options: { responsive: true, maintainAspectRatio: false }
+      });
+    }
+
+    function updateTopProducts(rows) {
+      const byProd = {};
+      rows.forEach(d => {
+        if (!byProd[d.product_id]) byProd[d.product_id] = { name: d.product_name, cat: d.category, units: 0, rev: 0, prof: 0 };
+        byProd[d.product_id].units += d.quantity;
+        byProd[d.product_id].rev += d.sales_amount;
+        byProd[d.product_id].prof += d.profit;
+      });
+      const top = Object.values(byProd).sort((a, b) => b.rev - a.rev).slice(0, 8);
+      document.getElementById('topProductsBody').innerHTML = top.map(p => `
+        <tr>
+          <td>${p.name}</td>
+          <td>${p.cat}</td>
+          <td class="num">${p.units}</td>
+          <td class="num">${fmtCompact(p.rev)}</td>
+          <td class="num">${((p.prof / p.rev) * 100).toFixed(1)}%</td>
+        </tr>
+      `).join('');
+    }
+
+    ['yearFilter', 'regionFilter', 'segmentFilter'].forEach(id =>
+      document.getElementById(id).addEventListener('change', render)
+    );
+
+    loadData();
+  </script>
+</body>
+</html>
